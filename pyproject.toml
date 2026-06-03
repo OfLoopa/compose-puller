@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "compose-puller"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pull-based version of Watchtower or dockupdater, which works with images, configs and compose file itself"
 authors = ["_Loopa_ <vedernikov.ai@phystech.edu>"]
 license = "GPL-3.0-or-later"
