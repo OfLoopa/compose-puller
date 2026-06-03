@@ -1,0 +1,26 @@
+[tool.poetry]
+name = "compose-puller"
+version = "0.1.0"
+description = "Pull-based version of Watchtower or dockupdater, which works with images, configs and compose file itself"
+authors = ["_Loopa_ <vedernikov.ai@phystech.edu>"]
+license = "GPL-3.0-or-later"
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.10"
+fastapi = "0.115.6"
+uvicorn = {version = "0.34.0", extras = ["standard"]}
+httpx = "0.28.1"
+pydantic = "2.10.4"
+PyYAML = "6.0.2"
+cryptography = "44.0.0"
+jinja2 = "3.1.5"
+python-multipart = "0.0.20"
+
+[tool.poetry.group.test.dependencies]
+pytest = "8.3.4"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

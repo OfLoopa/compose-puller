@@ -1,0 +1,18 @@
+[Unit]
+Description=Update Center container
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/update-center
+Environment=APP_DIR=/opt/update-center
+Environment=ENV_FILE=/opt/update-center/.env
+ExecStart=/opt/update-center/scripts/start.sh
+ExecStop=/usr/bin/docker compose --env-file /opt/update-center/.env -f /opt/update-center/docker/docker-compose.yml down
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

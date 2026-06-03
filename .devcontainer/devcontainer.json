@@ -1,0 +1,16 @@
+{
+  "name": "compose-puller",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "update-center-dev",
+  "workspaceFolder": "/workspaces/update-center",
+  "forwardPorts": [9876],
+  "postCreateCommand": "pip install poetry==1.8.5 && poetry config virtualenvs.create false && poetry install --with test --no-root --no-interaction --no-ansi",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  }
+}

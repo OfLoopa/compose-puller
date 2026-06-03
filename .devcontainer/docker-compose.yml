@@ -1,0 +1,18 @@
+services:
+  update-center-dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: update-center-dev
+    restart: "no"
+    env_file:
+      - ../.env
+    command: sleep infinity
+    working_dir: /workspaces/update-center
+    volumes:
+      - ..:/workspaces/update-center:cached
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../.local-stack:${STACK_WORKDIR:-/srv/machine-stack}
+      - ../.local-state:${STATE_DIR:-/var/lib/update-center}
+    ports:
+      - "${UPDATE_CENTER_PORT:-9876}:9876"

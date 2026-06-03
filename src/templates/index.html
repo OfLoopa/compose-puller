@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Update Center</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>Update Center</h1>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Status</h2>
+        <p><b>Watch:</b> <span class="{{ 'ok' if status.get('watch_running') else 'warn' }}">{{ status.get("watch_running") }}</span></p>
+        <p><b>Pending revision:</b> <code>{{ status.get("pending_revision") or "-" }}</code></p>
+        <p><b>Applied revision:</b> <code>{{ status.get("applied_revision") or "-" }}</code></p>
+        <p><b>Seen revision:</b> <code>{{ status.get("last_seen_revision") or "-" }}</code></p>
+        <p><b>Last check:</b> {{ status.get("last_check_at") or "-" }}</p>
+        <p><b>Queue size:</b> {{ status.get("queue_size", 0) }}</p>
+        {% if status.get("last_error") %}
+          <p class="error"><b>Error:</b> {{ status.get("last_error") }}</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>Poller source</h2>
+        <p><b>Project:</b> <code>{{ status.get("source", {}).get("project_path") }}</code></p>
+        <p><b>File:</b> <code>{{ status.get("source", {}).get("file_path") }}</code></p>
+        <p><b>Ref:</b> <code>{{ status.get("source", {}).get("ref") }}</code></p>
+        <p><b>URL:</b> <code>{{ status.get("source", {}).get("url") }}</code></p>
+      </div>
+
+      <div class="card">
+        <h2>Health</h2>
+        <p><b>Docker:</b> <span class="{{ 'ok' if health.get('docker_ok') else 'error' }}">{{ health.get("docker_ok") }}</span></p>
+        <p><b>Compose file:</b> <span class="{{ 'ok' if health.get('compose_file_exists') else 'warn' }}">{{ health.get("compose_file_exists") }}</span></p>
+        <pre>{{ health.get("docker_message", "") }}</pre>
+        {% if health.get("stack_error") %}
+          <p class="error"><b>Stack error:</b> {{ health.get("stack_error") }}</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Actions</h2>
+      <button onclick="post('/api/check')">Check now</button>
+      <button onclick="post('/api/update')">Update</button>
+      <button onclick="post('/api/rollback')">Rollback</button>
+      <button onclick="post('/api/watch/start')">Watch start</button>
+      <button onclick="post('/api/watch/stop')">Watch stop</button>
+      <pre id="result"></pre>
+    </section>
+
+    <section class="card">
+      <h2>Containers</h2>
+      <table>
+        <thead><tr><th>Name</th><th>Service</th><th>State</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for c in health.get("stack", []) %}
+          <tr>
+            <td>{{ c.get("Name") }}</td>
+            <td>{{ c.get("Service") }}</td>
+            <td>{{ c.get("State") }}</td>
+            <td>{{ c.get("Status") }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+<script>
+async function post(path) {
+  const r = await fetch(path, {method: 'POST'});
+  const text = await r.text();
+  document.getElementById('result').textContent = text;
+  setTimeout(() => location.reload(), 1200);
+}
+</script>
+</body>
+</html>

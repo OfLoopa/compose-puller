@@ -1,0 +1,14 @@
+services:
+  update-center:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${UPDATE_CENTER_PORT:-9876}:9876"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${STACK_WORKDIR:-/srv/machine-stack}:${STACK_WORKDIR:-/srv/machine-stack}
+      - ${STATE_DIR:-/var/lib/update-center}:${STATE_DIR:-/var/lib/update-center}

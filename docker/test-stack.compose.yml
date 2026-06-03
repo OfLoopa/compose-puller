@@ -1,0 +1,31 @@
+services:
+  demo-web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports:
+      - "${DEMO_HTTP_PORT:-8088}:80"
+    volumes:
+      - demo-web-data:/usr/share/nginx/html
+    command:
+      - /bin/sh
+      - -c
+      - |
+        cat > /usr/share/nginx/html/index.html <<'HTML'
+        <!doctype html>
+        <html>
+          <head><title>Update Center Test Stack</title></head>
+          <body>
+            <h1>Update Center test stack</h1>
+            <p>Version: 1</p>
+          </body>
+        </html>
+        HTML
+        nginx -g 'daemon off;'
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  demo-web-data:

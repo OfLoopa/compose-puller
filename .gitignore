@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest_cache/**/*
+.mypy_cache/
+.ruff_cache/
+.env
+.local-state/
+.local-stack/
+.codex/
+.agents/
+.codex/**/*
+.agents/**/*
