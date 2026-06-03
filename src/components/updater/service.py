@@ -50,6 +50,8 @@ class Updater:
 
     async def apply(self, snapshot: QueuedSnapshot, on_log: LogCallback | None = None) -> AppliedUpdate:
         await self._emit(on_log, f"Validating compose revision {snapshot.revision}")
+        if not snapshot.compose_path.exists():
+            raise RuntimeError(f"Queued compose file is missing: {snapshot.compose_path}")
         ok, message = await docker_ops.compose_config_ok(snapshot.compose_path.parent, snapshot.compose_path.name)
         if not ok:
             raise RuntimeError(f"Compose file is invalid: {message}")

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from src.api.v1.deps import get_center
@@ -46,9 +46,9 @@ async def runtime_error_handler(_, exc: RuntimeError):
     )
 
 
-@app.get("/", response_model=ApiResult)
+@app.get("/", include_in_schema=False)
 async def root():
-    return ApiResult(ok=True, message="Update Center API", data={"docs": "/docs", "api": "/api"})
+    return RedirectResponse(url="/ui", status_code=307)
 
 
 @app.get("/status", response_model=ApiResult, tags=["compatibility"])

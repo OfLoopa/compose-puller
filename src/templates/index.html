@@ -25,17 +25,41 @@
 
       <div class="card">
         <h2>Poller source</h2>
-        <p><b>Project:</b> <code>{{ status.get("source", {}).get("project_path") }}</code></p>
-        <p><b>File:</b> <code>{{ status.get("source", {}).get("file_path") }}</code></p>
-        <p><b>Ref:</b> <code>{{ status.get("source", {}).get("ref") }}</code></p>
-        <p><b>URL:</b> <code>{{ status.get("source", {}).get("url") }}</code></p>
+        <p><b>Project:</b>
+          {% if source_links.project %}
+            <a href="{{ source_links.project }}" target="_blank" rel="noreferrer">{{ status.get("source", {}).get("project_path") }}</a>
+          {% else %}
+            <code>{{ status.get("source", {}).get("project_path") }}</code>
+          {% endif %}
+        </p>
+        <p><b>File:</b>
+          {% if source_links.file %}
+            <a href="{{ source_links.file }}" target="_blank" rel="noreferrer">{{ status.get("source", {}).get("file_path") }}</a>
+          {% else %}
+            <code>{{ status.get("source", {}).get("file_path") }}</code>
+          {% endif %}
+        </p>
+        <p><b>Ref:</b>
+          {% if source_links.ref %}
+            <a href="{{ source_links.ref }}" target="_blank" rel="noreferrer">{{ status.get("source", {}).get("ref") }}</a>
+          {% else %}
+            <code>{{ status.get("source", {}).get("ref") }}</code>
+          {% endif %}
+        </p>
+        <p><b>URL:</b>
+          {% if source_links.url %}
+            <a href="{{ source_links.url }}" target="_blank" rel="noreferrer">{{ status.get("source", {}).get("url") }}</a>
+          {% else %}
+            <code>{{ status.get("source", {}).get("url") }}</code>
+          {% endif %}
+        </p>
       </div>
 
       <div class="card">
         <h2>Health</h2>
         <p><b>Docker:</b> <span class="{{ 'ok' if health.get('docker_ok') else 'error' }}">{{ health.get("docker_ok") }}</span></p>
         <p><b>Compose file:</b> <span class="{{ 'ok' if health.get('compose_file_exists') else 'warn' }}">{{ health.get("compose_file_exists") }}</span></p>
-        <pre>{{ health.get("docker_message", "") }}</pre>
+        <pre class="json-box">{{ docker_message }}</pre>
         {% if health.get("stack_error") %}
           <p class="error"><b>Stack error:</b> {{ health.get("stack_error") }}</p>
         {% endif %}
@@ -49,7 +73,49 @@
       <button onclick="post('/api/rollback')">Rollback</button>
       <button onclick="post('/api/watch/start')">Watch start</button>
       <button onclick="post('/api/watch/stop')">Watch stop</button>
-      <pre id="result"></pre>
+      <button onclick="location.reload()">Refresh</button>
+      <pre id="result" class="action-log"></pre>
+    </section>
+
+    <section class="card">
+      <h2>History</h2>
+      <select id="historyMode" onchange="switchHistory(this.value)">
+        <option value="queue">Poller queue</option>
+        <option value="updates">Updates and rollbacks</option>
+      </select>
+
+      <div id="history-queue" class="history-list">
+        {% for item in poller_history %}
+          <div class="history-item">
+            <div class="history-dot"></div>
+            <div>
+              <p><b>{{ item.get("revision") }}</b></p>
+              <p>Queued: {{ item.get("queued_at") or "-" }}</p>
+              <p><a href="{{ item.get("source_url") }}" target="_blank" rel="noreferrer">{{ item.get("metadata", {}).get("file_path") or item.get("source_url") }}</a></p>
+            </div>
+          </div>
+        {% else %}
+          <p class="muted">No queued revisions yet.</p>
+        {% endfor %}
+      </div>
+
+      <div id="history-updates" class="history-list hidden">
+        {% for item in update_jobs %}
+          <div class="history-item">
+            <div class="history-dot {{ 'applied' if item.get('status') == 'succeeded' else 'failed' if item.get('status') == 'failed' else '' }}"></div>
+            <div>
+              <p><b>{{ item.get("revision") }}</b></p>
+              <p>{{ item.get("kind") }}: {{ item.get("status") }}{% if item.get("log_count") %}, {{ item.get("log_count") }} log lines{% endif %}</p>
+              <p>Started: {{ item.get("started_at") or item.get("created_at") or "-" }}</p>
+              {% if item.get("error") %}
+                <p class="error">{{ item.get("error") }}</p>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <p class="muted">No update or rollback jobs yet.</p>
+        {% endfor %}
+      </div>
     </section>
 
     <section class="card">
@@ -70,12 +136,99 @@
     </section>
   </main>
 <script>
-async function post(path) {
-  const r = await fetch(path, {method: 'POST'});
-  const text = await r.text();
-  document.getElementById('result').textContent = text;
-  setTimeout(() => location.reload(), 1200);
+const result = document.getElementById('result');
+const storageKey = 'update-center-action-log';
+const activeJobs = new Set();
+
+function savedLines() {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey) || '[]');
+  } catch {
+    return [];
+  }
 }
+
+function saveLines(lines) {
+  localStorage.setItem(storageKey, JSON.stringify(lines.slice(-500)));
+}
+
+function appendLog(line, dedupe = false) {
+  const stamp = new Date().toLocaleTimeString();
+  const text = `[${stamp}] ${line}`;
+  const lines = savedLines();
+  if (dedupe && lines.some(saved => saved.endsWith(`] ${line}`))) {
+    return;
+  }
+  lines.push(text);
+  saveLines(lines);
+  result.textContent = savedLines().join('\n');
+  result.scrollTop = result.scrollHeight;
+}
+
+function loadSavedLog() {
+  result.textContent = savedLines().join('\n');
+  result.scrollTop = result.scrollHeight;
+}
+
+async function loadJobLogs(job, refreshOnDone = false) {
+  if (!job || activeJobs.has(job.id)) {
+    return;
+  }
+  activeJobs.add(job.id);
+  let offset = 0;
+  appendLog(`${job.kind} ${job.revision} is ${job.status} (${job.id})`, true);
+
+  while (true) {
+    const logs = await fetch(`/api/update/jobs/${job.id}/logs?offset=${offset}`).then(r => r.json());
+    for (const line of logs.data.lines) {
+      appendLog(`${job.id}: ${line}`, true);
+      offset += 1;
+    }
+
+    const current = await fetch(`/api/update/jobs/${job.id}`).then(r => r.json());
+    const currentJob = current.data.job;
+    if (currentJob.status === 'succeeded' || currentJob.status === 'failed') {
+      appendLog(`${currentJob.kind} ${currentJob.revision} ${currentJob.status}`, true);
+      activeJobs.delete(job.id);
+      if (refreshOnDone) {
+        setTimeout(() => location.reload(), 1200);
+      }
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 800));
+  }
+}
+
+async function post(path) {
+  const response = await fetch(path, {method: 'POST'});
+  const data = await response.json();
+  appendLog(`${path}: ${data.message}`);
+  if (!data.ok) {
+    appendLog(JSON.stringify(data));
+    return;
+  }
+  const job = data.data && data.data.job;
+  if (job) {
+    await loadJobLogs(job, true);
+  } else {
+    appendLog(JSON.stringify(data.data));
+  }
+}
+
+async function loadRecentJobs() {
+  const data = await fetch('/api/update/jobs').then(r => r.json());
+  for (const job of data.data.items.slice().reverse()) {
+    await loadJobLogs(job);
+  }
+}
+
+function switchHistory(mode) {
+  document.getElementById('history-queue').classList.toggle('hidden', mode !== 'queue');
+  document.getElementById('history-updates').classList.toggle('hidden', mode !== 'updates');
+}
+
+loadSavedLog();
+loadRecentJobs().catch(error => appendLog(`Could not load job logs: ${error}`));
 </script>
 </body>
 </html>

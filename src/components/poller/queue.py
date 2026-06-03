@@ -24,9 +24,9 @@ class QueuedSnapshot:
 
 class ComposeQueue:
     def __init__(self, root: Path):
-        self.root = root
-        self.items_dir = root / "items"
-        self.index = JsonStore(root / "index.json")
+        self.root = root.resolve()
+        self.items_dir = self.root / "items"
+        self.index = JsonStore(self.root / "index.json")
         self.items_dir.mkdir(parents=True, exist_ok=True)
 
     def add(self, snapshot: SourceSnapshot) -> QueuedSnapshot:
@@ -70,9 +70,14 @@ class ComposeQueue:
         return self.get(revision) is not None
 
     def _from_dict(self, item: dict[str, Any]) -> QueuedSnapshot:
+        compose_path = Path(item["compose_path"])
+        if not compose_path.exists():
+            local_compose_path = self.items_dir / self._safe_revision(item["revision"]) / "docker-compose.yml"
+            if local_compose_path.exists():
+                compose_path = local_compose_path.resolve()
         return QueuedSnapshot(
             revision=item["revision"],
-            compose_path=Path(item["compose_path"]),
+            compose_path=compose_path,
             queued_at=item["queued_at"],
             source_url=item["source_url"],
             metadata=item.get("metadata", {}),
@@ -80,7 +85,7 @@ class ComposeQueue:
 
     def _public_dict(self, item: QueuedSnapshot) -> dict[str, Any]:
         data = asdict(item)
-        data["compose_path"] = str(item.compose_path)
+        data["compose_path"] = str(item.compose_path.resolve())
         return data
 
     def _json_text(self, item: QueuedSnapshot) -> str:

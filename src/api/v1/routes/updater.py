@@ -28,6 +28,11 @@ async def update_history(center: UpdateCenter = Depends(get_center)):
     return ApiResult(ok=True, message="Updater history", data={"items": center.updater_history()})
 
 
+@router.get("/update/jobs", response_model=ApiResult)
+async def update_jobs(center: UpdateCenter = Depends(get_center)):
+    return ApiResult(ok=True, message="Update jobs", data={"items": center.update_jobs_history()})
+
+
 @router.get("/update/jobs/{job_id}", response_model=ApiResult)
 async def update_job(job_id: str, center: UpdateCenter = Depends(get_center)):
     job = center.update_job(job_id)

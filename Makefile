@@ -8,8 +8,8 @@ PROD_COMPOSE_FILE ?= docker/docker-compose.yml
 DEV_COMPOSE_FILE ?= .devcontainer/docker-compose.yml
 PROD_ENV_FILE ?= docker/.env
 DEVCONTAINER_ENV_FILE ?= .devcontainer/.env
-PROD_IMAGE ?= compose-puller-update-center
-DEV_IMAGE ?= compose-puller-update-center-dev
+PROD_IMAGE ?= compose-puller
+DEV_IMAGE ?= compose-puller
 LOCAL_STATE_DIR ?= $(CURDIR)/.local-state
 LOCAL_STACK_DIR ?= $(CURDIR)/.local-stack
 
@@ -28,7 +28,7 @@ help:
 	@printf "%s\n" "  make build-dev     Build devcontainer image"
 	@printf "%s\n" "  make up/down/logs  Manage production compose stack"
 	@printf "%s\n" "  make dev-up/dev-down/dev-logs  Manage dev compose stack"
-	@printf "%s\n" "  make clear         Remove Python cache files"
+	@printf "%s\n" "  make clear         Stop local stacks and reset .local-state/.local-stack"
 
 prebuild:
 	@mkdir -p "$(LOCAL_STATE_DIR)" "$(LOCAL_STATE_DIR)/backups" "$(LOCAL_STACK_DIR)"
@@ -109,3 +109,19 @@ clean:
 	rm -rf .pytest_cache
 
 clear: clean
+	-$(COMPOSE) -f $(PROD_COMPOSE_FILE) down
+	-$(COMPOSE) -f $(DEV_COMPOSE_FILE) down
+	@for env_file in "$(PROD_ENV_FILE)" "$(DEVCONTAINER_ENV_FILE)"; do \
+		if [ -f "$$env_file" ]; then \
+			stack_compose_file=$$(awk -F= '/^STACK_COMPOSE_FILE=/{print $$2}' "$$env_file" | tail -n 1); \
+			stack_project_name=$$(awk -F= '/^STACK_PROJECT_NAME=/{print $$2}' "$$env_file" | tail -n 1); \
+			stack_compose_file=$${stack_compose_file:-docker-compose.yml}; \
+			stack_project_name=$${stack_project_name:-managed_stack}; \
+			if [ -f "$(LOCAL_STACK_DIR)/$$stack_compose_file" ]; then \
+				printf "%s\n" "Stopping watched stack $$stack_project_name from $(LOCAL_STACK_DIR)/$$stack_compose_file"; \
+				$(COMPOSE) --env-file "$$env_file" -f "$(LOCAL_STACK_DIR)/$$stack_compose_file" -p "$$stack_project_name" down --remove-orphans || true; \
+			fi; \
+		fi; \
+	done
+	rm -rf "$(LOCAL_STACK_DIR)" "$(LOCAL_STATE_DIR)"
+	mkdir -p "$(LOCAL_STACK_DIR)" "$(LOCAL_STATE_DIR)" "$(LOCAL_STATE_DIR)/backups"

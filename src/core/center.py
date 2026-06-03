@@ -40,7 +40,10 @@ class UpdateCenter:
             remove_orphans=self.settings.update_remove_orphans,
             timeout_seconds=self.settings.update_timeout_seconds,
         )
-        self.update_jobs: dict[str, dict[str, Any]] = {}
+        self.update_jobs_store = JsonStore(self.settings.state_dir / "update-jobs.json")
+        self.update_jobs: dict[str, dict[str, Any]] = {
+            job["id"]: job for job in self.update_jobs_store.load({"items": []}).get("items", [])
+        }
 
     def status(self) -> dict[str, Any]:
         state = self.state.load({})
@@ -48,6 +51,7 @@ class UpdateCenter:
             "watch_running": self.poller.running,
             "source": {
                 "type": "gitlab",
+                "base_url": self.source.base_url,
                 "url": self.source.url,
                 "project_path": self.settings.gitlab_project_path,
                 "file_path": self.settings.gitlab_compose_file_path,
@@ -90,9 +94,9 @@ class UpdateCenter:
     async def stop_watch(self) -> bool:
         return await self.poller.stop()
 
-    async def update(self, revision: str | None = None) -> dict[str, Any]:
+    async def update(self, revision: str | None = None, kind: str = "update") -> dict[str, Any]:
         snapshot = self._select_snapshot(revision)
-        job = self._create_update_job("update", snapshot.revision)
+        job = self._create_update_job(kind, snapshot.revision)
         asyncio.create_task(self._run_update_job(job["id"], snapshot))
         return {"job": self._public_job(job)}
 
@@ -112,7 +116,7 @@ class UpdateCenter:
         if len(history) < 2:
             raise RuntimeError("No previous applied revision is available")
         previous_revision = history[1]["revision"]
-        return await self.update(previous_revision)
+        return await self.update(previous_revision, kind="rollback")
 
     async def health(self) -> dict[str, Any]:
         return await self.updater.health()
@@ -135,6 +139,16 @@ class UpdateCenter:
         if not job:
             return []
         return job["logs"][offset:]
+
+    def update_jobs_history(self) -> list[dict[str, Any]]:
+        return [
+            self._public_job(job)
+            for job in sorted(
+                self.update_jobs.values(),
+                key=lambda item: item.get("created_at") or "",
+                reverse=True,
+            )
+        ]
 
     async def bootstrap_watch(self) -> dict[str, Any]:
         result: dict[str, Any] = {"initial_check": None, "watch_started": False, "error": None}
@@ -175,6 +189,7 @@ class UpdateCenter:
         job = self.update_jobs[job_id]
         job["status"] = "running"
         job["started_at"] = utc_now()
+        self._save_update_jobs()
 
         async def on_log(line: str) -> None:
             self._append_job_log(job_id, line)
@@ -198,6 +213,7 @@ class UpdateCenter:
             self._append_job_log(job_id, f"ERROR: {exc}")
         finally:
             job["finished_at"] = utc_now()
+            self._save_update_jobs()
 
     def _select_snapshot(self, revision: str | None) -> QueuedSnapshot:
         if revision:
@@ -224,6 +240,7 @@ class UpdateCenter:
             "error": None,
         }
         self.update_jobs[job["id"]] = job
+        self._save_update_jobs()
         return job
 
     def _append_job_log(self, job_id: str, line: str) -> None:
@@ -231,6 +248,15 @@ class UpdateCenter:
         if not job:
             return
         job["logs"].append(line)
+        self._save_update_jobs()
+
+    def _save_update_jobs(self) -> None:
+        items = sorted(
+            self.update_jobs.values(),
+            key=lambda item: item.get("created_at") or "",
+            reverse=True,
+        )
+        self.update_jobs_store.save({"items": items})
 
     def _public_job(self, job: dict[str, Any] | None) -> dict[str, Any] | None:
         if not job:

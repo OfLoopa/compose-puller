@@ -44,6 +44,9 @@ class FakeCenter:
     def updater_history(self):
         return [{"revision": "rev-1"}]
 
+    def update_jobs_history(self):
+        return [{"id": "job-1", "revision": "rev-1", "status": "succeeded", "log_count": 1}]
+
     async def rollback(self):
         return {"job": {"id": "job-2", "revision": "rev-0", "status": "queued"}}
 
@@ -104,9 +107,11 @@ def test_updater_routes_update_history_and_rollback():
 def test_updater_job_routes_return_job_and_logs():
     center = FakeCenter()
 
+    jobs_result = asyncio.run(updater.update_jobs(center=center))
     job_result = asyncio.run(updater.update_job("job-1", center=center))
     logs_result = asyncio.run(updater.update_job_logs("job-1", center=center))
 
+    assert jobs_result.data["items"][0]["id"] == "job-1"
     assert job_result.data["job"]["status"] == "succeeded"
     assert logs_result.data["lines"] == ["done"]
 

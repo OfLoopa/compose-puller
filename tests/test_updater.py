@@ -104,3 +104,11 @@ def test_updater_rejects_invalid_compose(tmp_path, monkeypatch):
 
     with pytest.raises(RuntimeError, match="Compose file is invalid"):
         asyncio.run(updater(tmp_path).apply(queued_snapshot(tmp_path)))
+
+
+def test_updater_reports_missing_queued_compose_file(tmp_path):
+    snapshot = queued_snapshot(tmp_path)
+    snapshot.compose_path.unlink()
+
+    with pytest.raises(RuntimeError, match="Queued compose file is missing"):
+        asyncio.run(updater(tmp_path).apply(snapshot))

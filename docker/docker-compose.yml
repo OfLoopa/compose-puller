@@ -1,5 +1,8 @@
+name: compose-puller
+
 services:
   update-center:
+    image: compose-puller
     build:
       context: ..
       dockerfile: docker/Dockerfile
