@@ -4,6 +4,7 @@
   "service": "update-center-dev",
   "workspaceFolder": "/workspaces/update-center",
   "forwardPorts": [9876],
+  "initializeCommand": "make devcontainer-prebuildm",
   "postCreateCommand": "pip install poetry==1.8.5 && poetry config virtualenvs.create false && poetry install --with test --no-root --no-interaction --no-ansi",
   "customizations": {
     "vscode": {
